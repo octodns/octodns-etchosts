@@ -173,6 +173,38 @@ class TestEtcHostsProvider(TestCase):
                     '1.1.1.1\tsource.unit.tests.' in data
                 )
 
+    def test_zone_without_supported_records(self):
+        zone = Zone('unit.tests.', [])
+        zone.add_record(
+            Record.new(
+                zone, 'www', {'ttl': 60, 'type': 'A', 'value': '1.1.1.1'}
+            )
+        )
+        # nothing in here that would end up in a hosts file
+        mail = Zone('mail.tests.', [])
+        mail.add_record(
+            Record.new(
+                mail,
+                '',
+                {
+                    'ttl': 60,
+                    'type': 'MX',
+                    'value': {'preference': 10, 'exchange': 'mx.unit.tests.'},
+                },
+            )
+        )
+
+        with TemporaryDirectory() as td:
+            target = EtcHostsProvider('test', td.dirname, strict_supports=False)
+
+            plan = target.plan(zone)
+            self.assertIsNone(target.plan(mail))
+            target.apply(plan)
+
+            with open(path.join(td.dirname, 'unit.tests.hosts')) as fh:
+                self.assertTrue('1.1.1.1\twww.unit.tests\n' in fh.read())
+            self.assertFalse(isfile(path.join(td.dirname, 'mail.tests.hosts')))
+
     def test_cnames_and_wildcards(self):
         zone = Zone('unit.tests.', [])
 

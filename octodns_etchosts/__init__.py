@@ -61,6 +61,14 @@ class EtcHostsProvider(BaseProvider):
         # need to noop `if target`
         return False
 
+    def plan(self, desired, *args, **kwargs):
+        plan = super().plan(desired, *args, **kwargs)
+        if plan is None:
+            # The zone doesn't have any records that we support so there won't
+            # be an _apply for it, don't wait for one
+            self._expected_zones.discard(desired.name)
+        return plan
+
     def _write(self):
         if not isdir(self.directory):
             makedirs(self.directory)
