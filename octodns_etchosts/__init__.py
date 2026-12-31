@@ -9,9 +9,16 @@ from os import makedirs, path
 from os.path import isdir
 
 from octodns.provider.base import BaseProvider
+from octodns.record import Record
 
 # TODO: remove __VERSION__ with the next major version release
 __version__ = __VERSION__ = '1.1.0'
+
+# Record.managed_by and the record argument to supports_warn_or_except
+# both arrived after octoDNS 1.23.0. This flag and the helpers that use
+# it can be removed once octodns>1.23.0 is this provider's minimum
+# required version.
+_HAS_MANAGED_BY = hasattr(Record, 'managed_by')
 
 
 def _wildcard_match(fqdn, wildcards):
@@ -46,6 +53,9 @@ class EtcHostsProvider(BaseProvider):
         self._a_wildcards = []
         self._aaaa_wildcards = []
         self._cname_wildcards = []
+
+    def _manages(self, record):
+        return record.managed_by(self.id) if _HAS_MANAGED_BY else True
 
     def populate(self, zone, target=False, lenient=False):
         self.log.debug(
@@ -88,6 +98,11 @@ class EtcHostsProvider(BaseProvider):
 
                 seen = set()
                 for record in sorted(zone.records):
+                    # Unmanaged records don't get an entry, but stay in our
+                    # maps so that managed records can resolve through them
+                    if not self._manages(record):
+                        continue
+
                     # Ignore AAAAs when we've seen an A with the same fqdn
                     fqdn = record.fqdn
                     if fqdn in seen:
@@ -117,6 +132,8 @@ class EtcHostsProvider(BaseProvider):
                     for node in stack:
                         if node._type in ('ALIAS', 'CNAME'):
                             fh.write(f'# {node.fqdn} -> {node.value}\n')
+                        if not self._manages(node):
+                            fh.write(f'# ** {node.fqdn} is unmanaged **\n')
                     # `node` will be the last element in the stack
 
                     # Strip trailing dots if specified
