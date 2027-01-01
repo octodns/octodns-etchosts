@@ -54,6 +54,10 @@ EtcHostsProvider supports A and AAAA, and has partial support for tracing ALIAS 
 
 EtcHostsProvider does not support dynamic records.
 
+#### Unmanaged records
+
+With octoDNS versions after 1.23.0, records that are `ignored`, `excluded`, or not `included` for the provider aren't written to the hosts file. An ALIAS or CNAME that points at one still resolves to its configured address, with a comment that notes the unmanaged record.
+
 ### Development
 
 See the [/script/](/script/) directory for some tools to help with the development process. They generally follow the [Script to rule them all](https://github.com/github/scripts-to-rule-them-all) pattern. Most useful is `./script/bootstrap` which will create a venv and install both the runtime and development related requirements. It will also hook up a pre-commit hook that covers most of what's run by CI.
